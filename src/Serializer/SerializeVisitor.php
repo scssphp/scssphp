@@ -1104,15 +1104,18 @@ final class SerializeVisitor implements CssVisitor, ValueVisitor, SelectorVisito
 
         // If the number has more than one significant digit, the second
         // character will be a decimal point that we don't want to include in
-        // the generated number.
+        // the generated number. The fractional part of the mantissa may carry
+        // trailing zeros that are not significant (PHP stringifies floats such
+        // as 1e-6 as "1.0E-6", unlike Dart which uses "1e-6"); strip them so we
+        // don't emit a spurious trailing zero.
         if ($negative) {
             $buffer .= $text[1];
 
             if ($exponentDelimiterPosition > 3) {
-                $buffer .= substr($text, 3, $exponentDelimiterPosition - 3);
+                $buffer .= rtrim(substr($text, 3, $exponentDelimiterPosition - 3), '0');
             }
         } elseif ($exponentDelimiterPosition > 2) {
-            $buffer .= substr($text, 2, $exponentDelimiterPosition - 2);
+            $buffer .= rtrim(substr($text, 2, $exponentDelimiterPosition - 2), '0');
         }
 
         $exponent = intval(substr($text, $exponentDelimiterPosition + 1));
