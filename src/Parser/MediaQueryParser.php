@@ -66,7 +66,6 @@ final class MediaQueryParser extends Parser
             return CssMediaQuery::condition($conditions, $conjunction);
         }
         $modifier = null;
-        $type = null;
 
         $identifier1 = $this->identifier();
 
