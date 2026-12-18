@@ -16,10 +16,10 @@ jobs:
                 php: [ '8.1', '8.2', '8.3', '8.4', '8.5' ]
                 os: [ubuntu-latest]
                 include:
-                    - php: '8.4'
+                    - php: '8.5'
                       os: windows-latest
                       name_suffix: ' on Windows'
-                    - php: '8.4'
+                    - php: '8.5'
                       os: macos-latest
                       name_suffix: ' on macOS'
 
@@ -28,7 +28,7 @@ jobs:
                 run: git config --global core.autocrlf false
 
             -   name: Checkout
-                uses: actions/checkout@v4
+                uses: actions/checkout@v7
 
             -   name: Setup PHP
                 uses: shivammathur/setup-php@v2
@@ -49,13 +49,13 @@ jobs:
 
         steps:
             -   name: Checkout
-                uses: actions/checkout@v4
+                uses: actions/checkout@v7
 
             -   name: Setup PHP
                 uses: shivammathur/setup-php@v2
                 with:
                     coverage: "none"
-                    php-version: "8.4"
+                    php-version: "8.5"
                     ini-file: development
 
             -   name: Install dependencies
@@ -70,13 +70,13 @@ jobs:
 
         steps:
             -   name: Checkout
-                uses: actions/checkout@v4
+                uses: actions/checkout@v7
 
             -   name: Setup PHP
                 uses: shivammathur/setup-php@v2
                 with:
                     coverage: "none"
-                    php-version: "8.4"
+                    php-version: "8.5"
                     ini-file: development
 
             -   name: Install dependencies
