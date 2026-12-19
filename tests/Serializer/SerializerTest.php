@@ -28,6 +28,21 @@ class SerializerTest extends TestCase
     }
 
     /**
+     * @dataProvider provideNumbers
+     */
+    public function testSerializeNumberWithDefaultPrecisionSetting(string $expected, float $input)
+    {
+        // The test suite runs with precision=17, while PHP defaults to 14.
+        $precision = ini_set('precision', '14');
+
+        try {
+            $this->assertSame($expected, Serializer::serializeValue(SassNumber::create($input)));
+        } finally {
+            ini_set('precision', (string) $precision);
+        }
+    }
+
+    /**
      * @return iterable<array{string, float}>
      */
     public static function provideNumbers(): iterable
@@ -48,6 +63,14 @@ class SerializerTest extends TestCase
         // Large numbers using positive exponents are unaffected.
         yield ['100000000000000000000', 1.0E+20];
         yield ['1200000000000000000000', 1.2E+21];
+
+        // Numbers with more than 14 significant digits keep all of them, up to
+        // the precision, and are rounded only once.
+        yield ['33333.3333333333', 100000 / 3];
+        yield ['-98765.4321098765', -98765.4321098765];
+        yield ['12345678.98765432', 12345678.987654321];
+        yield ['123456789011435.66', 123456789011435.66];
+        yield ['268.2352941176', 268.23529411764705];
     }
 
     /**
