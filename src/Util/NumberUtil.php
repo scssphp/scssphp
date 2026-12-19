@@ -91,7 +91,8 @@ final class NumberUtil
             return null;
         }
 
-        if ($number > \PHP_INT_MAX || $number < \PHP_INT_MIN) {
+        // PHP_INT_MAX is converted to the float 2^63 for this comparison, and 2^63 itself is out of the int range.
+        if ($number >= \PHP_INT_MAX || $number < \PHP_INT_MIN) {
             return null;
         }
 
