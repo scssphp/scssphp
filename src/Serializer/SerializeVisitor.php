@@ -1065,7 +1065,7 @@ final class SerializeVisitor implements CssVisitor, ValueVisitor, SelectorVisito
         }
 
 
-        $text = $this->removeExponent((string) $number);
+        $text = $this->removeExponent(self::doubleToString($number));
 
         // Any double that's less than `SassNumber.precision + 2` digits long is
         // guaranteed to be safe to emit directly, since it'll contain at most `0.`
@@ -1082,6 +1082,26 @@ final class SerializeVisitor implements CssVisitor, ValueVisitor, SelectorVisito
         }
 
         $this->writeRounded($text);
+    }
+
+    /**
+     * Returns the shortest representation of $number that parses back to the
+     * same float, like Dart's `double.toString()`.
+     *
+     * A `(string)` cast is not enough: it uses the `precision` ini setting,
+     * which keeps only 14 significant digits by default.
+     */
+    private static function doubleToString(float $number): string
+    {
+        for ($precision = 15; $precision < 17; $precision++) {
+            $text = sprintf('%.' . $precision . 'H', $number);
+
+            if ((float) $text === $number) {
+                return $text;
+            }
+        }
+
+        return sprintf('%.17H', $number);
     }
 
     /**
