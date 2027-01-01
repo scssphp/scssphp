@@ -63,6 +63,7 @@ class SerializerTest extends TestCase
         // Large numbers using positive exponents are unaffected.
         yield ['100000000000000000000', 1.0E+20];
         yield ['1200000000000000000000', 1.2E+21];
+        yield ['36893488147419103000', 2.0 ** 65];
 
         // Numbers with more than 14 significant digits keep all of them, up to
         // the precision, and are rounded only once.
