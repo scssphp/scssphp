@@ -1,0 +1,29 @@
+@use "sass:map";
+@use "sass:map" as m;
+
+.basic {
+    get: map.get((a: 1, b: 2), b);
+    merge: inspect(map.merge((a: 1), (b: 2)));
+    remove: inspect(map.remove((a: 1, b: 2), a));
+    keys: map.keys((a: 1, b: 2));
+    has: map.has-key((a: (b: 1)), a, b);
+}
+
+.set {
+    simple: inspect(map.set((a: 1), b, 2));
+    overwrite: inspect(map.set((a: 1), a, 9));
+    nested: inspect(map.set((a: (b: 1, c: 2)), a, b, 5));
+    creates: inspect(map.set((a: 1), x, y, z));
+}
+
+.deep {
+    merge: inspect(map.deep-merge((a: (b: 1, c: 2)), (a: (b: 3))));
+    remove: inspect(map.deep-remove((a: (b: 1, c: 2)), a, b));
+    remove-missing: inspect(map.deep-remove((a: 1), z));
+    remove-nonmap: inspect(map.deep-remove((a: 1), a, b));
+}
+
+.renamed {
+    set: inspect(m.set((a: 1), b, 2));
+    values: m.values((a: 1, b: 2));
+}

@@ -1,0 +1,26 @@
+.basic {
+  get: 2;
+  merge: (a: 1, b: 2);
+  remove: (b: 2);
+  keys: a, b;
+  has: true;
+}
+
+.set {
+  simple: (a: 1, b: 2);
+  overwrite: (a: 9);
+  nested: (a: (b: 5, c: 2));
+  creates: (a: 1, x: (y: z));
+}
+
+.deep {
+  merge: (a: (b: 3, c: 2));
+  remove: (a: (c: 2));
+  remove-missing: (a: 1);
+  remove-nonmap: (a: 1);
+}
+
+.renamed {
+  set: (a: 1, b: 2);
+  values: 1, 2;
+}
