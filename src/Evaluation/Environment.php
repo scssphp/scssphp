@@ -14,6 +14,7 @@ namespace ScssPhp\ScssPhp\Evaluation;
 
 use ScssPhp\ScssPhp\Ast\AstNode;
 use ScssPhp\ScssPhp\Exception\SassScriptException;
+use ScssPhp\ScssPhp\Module\BuiltInModule;
 use ScssPhp\ScssPhp\SassCallable\SassCallable;
 use ScssPhp\ScssPhp\SassCallable\UserDefinedCallable;
 use ScssPhp\ScssPhp\Value\Value;
@@ -104,13 +105,13 @@ final class Environment
     private array $mixinIndices = [];
 
     /**
-     * The modules loaded by `@use` rules, keyed by their namespace.
+     * The built-in modules loaded by `@use` rules, keyed by their namespace.
      *
      * A module loaded with `@use "..." as *` is not stored here; its members
      * are made available without a namespace instead (which is not yet
      * supported for built-in modules).
      *
-     * @var array<string, Module>
+     * @var array<string, BuiltInModule>
      */
     private array $modules;
 
@@ -164,7 +165,7 @@ final class Environment
      * @param array<int, \ArrayObject<string, AstNode>>      $variableNodes
      * @param array<int, \ArrayObject<string, SassCallable>> $functions
      * @param array<int, \ArrayObject<string, SassCallable>> $mixins
-     * @param array<string, Module>                          $modules
+     * @param array<string, BuiltInModule>                   $modules
      * @param array<string, AstNode>                         $namespaceNodes
      */
     private function __construct(array $variables, array $variableNodes, array $functions, array $mixins, array $modules, array $namespaceNodes, ?UserDefinedCallable $content = null)
@@ -229,7 +230,7 @@ final class Environment
      *
      * @throws SassScriptException if there's already a module with the given namespace
      */
-    public function addModule(Module $module, AstNode $nodeWithSpan, ?string $namespace): void
+    public function addModule(BuiltInModule $module, AstNode $nodeWithSpan, ?string $namespace): void
     {
         if ($namespace === null) {
             // `@use "..." as *` makes the module's members available globally.
@@ -252,7 +253,7 @@ final class Environment
      *
      * @throws SassScriptException if there's no module with the given namespace
      */
-    private function getModule(string $namespace): Module
+    private function getModule(string $namespace): BuiltInModule
     {
         if (isset($this->modules[$namespace])) {
             return $this->modules[$namespace];

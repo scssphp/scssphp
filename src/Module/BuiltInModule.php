@@ -10,26 +10,34 @@
  * @link http://scssphp.github.io/scssphp
  */
 
-namespace ScssPhp\ScssPhp\Evaluation;
+namespace ScssPhp\ScssPhp\Module;
 
 use League\Uri\Contracts\UriInterface;
+use League\Uri\Uri;
 use ScssPhp\ScssPhp\SassCallable\SassCallable;
 use ScssPhp\ScssPhp\Value\Value;
 
 /**
- * A built-in module in the `sass:` namespace (for example `sass:math`).
+ * A module provided by Sass itself, available under the special `sass:` URL
+ * space.
+ *
+ * Port of dart-sass' `BuiltInModule` (lib/src/module/built_in.dart). The parts
+ * of dart-sass' `Module` interface that only matter for userland modules (CSS
+ * output, extend state, upstream modules, configuration) are deliberately
+ * omitted: built-in modules emit no CSS, cannot be configured, and userland
+ * modules are not implemented yet.
  *
  * Built-in modules are immutable: they expose a fixed set of functions and
- * variables and cannot be configured. Userland modules are not supported yet.
+ * variables.
  *
  * @internal
  */
-final class Module
+final class BuiltInModule
 {
     private readonly UriInterface $url;
 
     /**
-     * The functions exposed by this module, keyed by their hyphenated name.
+     * The functions exposed by this module, keyed by their canonical name.
      *
      * @var array<string, SassCallable>
      */
@@ -44,12 +52,14 @@ final class Module
     private readonly array $variables;
 
     /**
+     * @param string                      $name      The module name, without the `sass:` scheme (e.g. `math`).
      * @param array<string, SassCallable> $functions
      * @param array<string, Value>        $variables
      */
-    public function __construct(UriInterface $url, array $functions, array $variables = [])
+    public function __construct(string $name, array $functions, array $variables = [])
     {
-        $this->url = $url;
+        // Same as dart-sass' `Uri(scheme: "sass", path: name)`.
+        $this->url = Uri::new('sass:' . $name);
         $this->functions = $functions;
         $this->variables = $variables;
     }
