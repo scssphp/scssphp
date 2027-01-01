@@ -58,8 +58,10 @@ class MapModuleTest extends TestCase
 
     public function testSet(): void
     {
-        $this->assertSame('a { b: (a: 1, b: 2); }', $this->compile('map.set((a: 1), b, 2)'));
-        $this->assertSame('a { b: (a: 9); }', $this->compile('map.set((a: 1), a, 9)'));
+        // Maps are not valid CSS values, expectations use inspect() like the
+        // sass-spec cases do.
+        $this->assertSame('a { b: (a: 1, b: 2); }', $this->compile('inspect(map.set((a: 1), b, 2))'));
+        $this->assertSame('a { b: (a: 9); }', $this->compile('inspect(map.set((a: 1), a, 9))'));
         $this->assertSame('a { b: (a: (b: 5, c: 2)); }', $this->compile('inspect(map.set((a: (b: 1, c: 2)), a, b, 5))'));
         // Missing nested maps are created (addNesting defaults to true).
         $this->assertSame('a { b: (a: 1, x: (y: z)); }', $this->compile('inspect(map.set((a: 1), x, y, z))'));
