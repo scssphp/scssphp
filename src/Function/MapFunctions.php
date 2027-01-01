@@ -183,6 +183,113 @@ class MapFunctions
      *
      * @param-immediately-invoked-callable $modify
      */
+    /**
+     * @param list<Value> $arguments
+     */
+    public static function setTwoArgs(array $arguments): Value
+    {
+        $map = $arguments[0]->assertMap('map');
+
+        return self::modify($map, [$arguments[1]], static function (Value $oldValue) use ($arguments): Value {
+            return $arguments[2];
+        });
+    }
+
+    /**
+     * @param list<Value> $arguments
+     */
+    public static function setVariadic(array $arguments): Value
+    {
+        $map = $arguments[0]->assertMap('map');
+        $args = $arguments[1]->asList();
+
+        if ($args === []) {
+            throw new SassScriptException('Expected $args to contain a key.');
+        }
+
+        if (\count($args) === 1) {
+            throw new SassScriptException('Expected $args to contain a value.');
+        }
+
+        $value = ListUtil::last($args);
+
+        return self::modify($map, ListUtil::exceptLast($args), static function (Value $oldValue) use ($value): Value {
+            return $value;
+        });
+    }
+
+    /**
+     * @param list<Value> $arguments
+     */
+    public static function deepMerge(array $arguments): Value
+    {
+        $map1 = $arguments[0]->assertMap('map1');
+        $map2 = $arguments[1]->assertMap('map2');
+
+        return self::deepMergeImpl($map1, $map2);
+    }
+
+    /**
+     * @param list<Value> $arguments
+     */
+    public static function deepRemove(array $arguments): Value
+    {
+        $map = $arguments[0]->assertMap('map');
+        $keys = [$arguments[1], ...$arguments[2]->asList()];
+        $last = ListUtil::last($keys);
+
+        return self::modify($map, ListUtil::exceptLast($keys), static function (Value $value) use ($last): Value {
+            $nestedMap = $value->tryMap();
+
+            if ($nestedMap !== null && $nestedMap->getContents()->containsKey($last)) {
+                $mutableMap = Map::of($nestedMap->getContents());
+                $mutableMap->remove($last);
+
+                return SassMap::create($mutableMap);
+            }
+
+            return $value;
+        }, false);
+    }
+
+    /**
+     * Merges $map1 and $map2, with values in $map2 taking precedence.
+     *
+     * If both maps have a map value for the same key, those are merged
+     * recursively, like dart-sass' `_deepMergeImpl`.
+     */
+    private static function deepMergeImpl(SassMap $map1, SassMap $map2): SassMap
+    {
+        if ($map1->getContents()->count() === 0) {
+            return $map2;
+        }
+
+        if ($map2->getContents()->count() === 0) {
+            return $map1;
+        }
+
+        $result = Map::of($map1->getContents());
+
+        foreach ($map2->getContents() as $key => $value) {
+            $resultMap = $result->get($key)?->tryMap();
+            $valueMap = $value->tryMap();
+
+            if ($resultMap !== null && $valueMap !== null) {
+                $merged = self::deepMergeImpl($resultMap, $valueMap);
+
+                if ($merged === $resultMap) {
+                    continue;
+                }
+
+                $result->put($key, $merged);
+            } else {
+                $result->put($key, $value);
+            }
+        }
+
+        return SassMap::create($result);
+    }
+
     private static function modify(SassMap $map, array $keys, callable $modify, bool $addNesting = true): Value
     {
         $iterator = new \ArrayIterator($keys);

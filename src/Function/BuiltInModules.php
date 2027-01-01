@@ -42,6 +42,7 @@ final class BuiltInModules
             MathModule::module(),
             ListModule::module(),
             StringModule::module(),
+            MapModule::module(),
         ];
     }
 

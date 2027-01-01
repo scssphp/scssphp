@@ -66,7 +66,6 @@ class ListModuleTest extends TestCase
     public static function provideUnsupportedModuleUrls(): iterable
     {
         yield 'color' => ['sass:color'];
-        yield 'map' => ['sass:map'];
         yield 'meta' => ['sass:meta'];
         yield 'selector' => ['sass:selector'];
         yield 'bogus' => ['sass:bogus'];
