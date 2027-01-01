@@ -14,6 +14,7 @@ namespace ScssPhp\ScssPhp\Function;
 
 use League\Uri\Uri;
 use ScssPhp\ScssPhp\SassCallable\BuiltInCallable;
+use ScssPhp\ScssPhp\Value\SassNumber;
 use ScssPhp\ScssPhp\Value\Value;
 
 /**
@@ -189,6 +190,34 @@ class FunctionRegistry
     public static function isBuiltinFunction(string $name): bool
     {
         return isset(self::BUILTIN_FUNCTIONS[$name]) || \in_array($name, self::SPECIAL_META_GLOBAL_FUNCTIONS, true);
+    }
+
+    /**
+     * The global builtin functions that are members of the built-in module at
+     * $url, keyed and exposed by their canonical module name.
+     *
+     * Functions whose global name differs from their module name (e.g.
+     * `comparable` globally vs `compatible` in `sass:math`) appear inside the
+     * module under their canonical name only, like in dart-sass where the
+     * module and global lists are declared separately.
+     *
+     * @return array<string, BuiltInCallable>
+     */
+    public static function moduleFunctions(string $url): array
+    {
+        $uri = Uri::new($url);
+        $functions = [];
+
+        foreach (self::BUILTIN_FUNCTIONS as $name => $definition) {
+            if (($definition['url'] ?? null) !== $url) {
+                continue;
+            }
+
+            $canonicalName = $definition['canonical_name'] ?? $name;
+            $functions[$canonicalName] = BuiltInCallable::overloadedFunction($canonicalName, $definition['overloads'], $uri);
+        }
+
+        return $functions;
     }
 
     /**
