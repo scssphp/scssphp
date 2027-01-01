@@ -408,8 +408,7 @@ class EvaluateVisitor implements StatementVisitor, ExpressionVisitor
                 $module = $arguments[1]->realNull()?->assertString('module');
 
                 if ($module !== null) {
-                    // TODO remove this when implementing modules
-                    throw new SassScriptException('Sass modules are not implemented yet.');
+                    return SassBoolean::create($this->getNullableModule($module)->variableExists(str_replace('_', '-', $variable->getText())));
                 }
 
                 return SassBoolean::create($this->environment->globalVariableExists(str_replace('_', '-', $variable->getText())));
@@ -424,8 +423,7 @@ class EvaluateVisitor implements StatementVisitor, ExpressionVisitor
                 $module = $arguments[1]->realNull()?->assertString('module');
 
                 if ($module !== null) {
-                    // TODO remove this when implementing modules
-                    throw new SassScriptException('Sass modules are not implemented yet.');
+                    return SassBoolean::create($this->getNullableModule($module)->functionExists(str_replace('_', '-', $variable->getText())));
                 }
 
                 return SassBoolean::create($this->environment->functionExists(str_replace('_', '-', $variable->getText())) || isset($this->builtInFunctions[$variable->getText()]) || FunctionRegistry::has($variable->getText()));
@@ -435,8 +433,7 @@ class EvaluateVisitor implements StatementVisitor, ExpressionVisitor
                 $module = $arguments[1]->realNull()?->assertString('module');
 
                 if ($module !== null) {
-                    // TODO remove this when implementing modules
-                    throw new SassScriptException('Sass modules are not implemented yet.');
+                    return SassBoolean::create($this->getNullableModule($module)->mixinExists(str_replace('_', '-', $variable->getText())));
                 }
 
                 return SassBoolean::create($this->environment->mixinExists(str_replace('_', '-', $variable->getText())));
@@ -467,8 +464,7 @@ class EvaluateVisitor implements StatementVisitor, ExpressionVisitor
                     $namespace = $module?->getText();
 
                     if ($namespace !== null) {
-                        // TODO remove this when implementing modules
-                        throw new SassScriptException('Sass modules are not implemented yet.');
+                        return $this->getNullableModule($module)->getFunction($normalizedName);
                     }
 
                     $local = $this->environment->getFunction($normalizedName);
@@ -493,8 +489,7 @@ class EvaluateVisitor implements StatementVisitor, ExpressionVisitor
                 \assert($this->callableNode !== null);
                 $callable = $this->addExceptionSpan($this->callableNode, function () use ($name, $module) {
                     if ($module !== null) {
-                        // TODO remove this when implementing modules
-                        throw new SassScriptException('Sass modules are not implemented yet.');
+                        return $this->getNullableModule($module)->getMixin(str_replace('_', '-', $name->getText()));
                     }
 
                     return $this->environment->getMixin(str_replace('_', '-', $name->getText()));
@@ -1351,6 +1346,28 @@ class EvaluateVisitor implements StatementVisitor, ExpressionVisitor
         });
 
         return null;
+    }
+
+    /**
+     * Resolves the `$module` argument of the meta functions to a loaded
+     * module.
+     *
+     * Port of dart-sass' `_getNullableModule()` restricted to the string
+     * case (module reference values arrive with userland modules), including
+     * its distinct "no module with namespace" message.
+     */
+    private function getNullableModule(SassString $module): BuiltInModule
+    {
+        $loaded = $this->environment->findModule($module->getText());
+
+        if ($loaded === null) {
+            // Same message as dart-sass 1.77.6 Environment.getModule() (the
+            // version pinned by our sass-spec), used unchanged by the meta
+            // functions' module resolution.
+            throw new SassScriptException("There is no module with the namespace \"{$module->getText()}\".");
+        }
+
+        return $loaded;
     }
 
     /**

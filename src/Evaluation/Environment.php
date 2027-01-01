@@ -285,6 +285,17 @@ final class Environment
     }
 
     /**
+     * Returns the module loaded under $namespace, or null.
+     *
+     * This is the nullable lookup used by the `$module:` argument of the
+     * meta functions, like dart-sass' `Environment.getModule`.
+     */
+    public function findModule(string $namespace): ?BuiltInModule
+    {
+        return $this->modules[$namespace] ?? null;
+    }
+
+    /**
      * Returns the result of $callback for exactly one module loaded with
      * `@use "..." as *`, or null if $callback returns null for all of them.
      *

@@ -54,16 +54,27 @@ final class BuiltInModule
     private readonly array $variables;
 
     /**
+     * The mixins exposed by this module. Built-in modules don't define any
+     * mixins for now, but dart-sass' `BuiltInModule` accepts the map, so the
+     * shape is kept for parity.
+     *
+     * @var array<string, SassCallable>
+     */
+    private readonly array $mixins;
+
+    /**
      * @param string                      $name      The module name, without the `sass:` scheme (e.g. `math`).
      * @param array<string, SassCallable> $functions
      * @param array<string, Value>        $variables
+     * @param array<string, SassCallable> $mixins
      */
-    public function __construct(string $name, array $functions, array $variables = [])
+    public function __construct(string $name, array $functions, array $variables = [], array $mixins = [])
     {
         // Same as dart-sass' `Uri(scheme: "sass", path: name)`.
         $this->url = Uri::new('sass:' . $name);
         $this->functions = $functions;
         $this->variables = $variables;
+        $this->mixins = $mixins;
     }
 
     public function getUrl(): UriInterface
@@ -84,6 +95,16 @@ final class BuiltInModule
     public function getVariable(string $name): ?Value
     {
         return $this->variables[$name] ?? null;
+    }
+
+    public function getMixin(string $name): ?SassCallable
+    {
+        return $this->mixins[$name] ?? null;
+    }
+
+    public function mixinExists(string $name): bool
+    {
+        return isset($this->mixins[$name]);
     }
 
     public function variableExists(string $name): bool
