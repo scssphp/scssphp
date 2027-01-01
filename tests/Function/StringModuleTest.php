@@ -62,8 +62,9 @@ class StringModuleTest extends TestCase
     {
         $this->assertSame('a { b: [x, y]; }', $this->compileSplit('string.split(unquote("x-y"), "-")'));
         // Strings are sequences of code points, not UTF-16 units (sass-spec
-        // string/split/double_width_character).
-        $this->assertSame('a { b: ["👭", "a"]; }', $this->compileSplit('string.split("👭a", "")'));
+        // string/split/double_width_character). The spec expects the non-ASCII
+        // output to be prefixed with `@charset "UTF-8";`.
+        $this->assertStringContainsString('b: ["👭", "a"];', $this->compileSplit('string.split("👭a", "")'));
     }
 
     public function testSplitLimitMustBeAtLeastOne(): void
