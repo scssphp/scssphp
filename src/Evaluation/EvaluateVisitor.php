@@ -1338,7 +1338,10 @@ class EvaluateVisitor implements StatementVisitor, ExpressionVisitor
         }
 
         if ($node->getConfiguration() !== []) {
-            throw $this->exception("Built-in modules can't be configured.", $node->getConfiguration()[0]->getSpan());
+            // dart-sass throws from _loadModule with the @use rule's own span
+            // (ExplicitConfiguration carries the node), i.e. the whole rule is
+            // highlighted, not the first configured variable.
+            throw $this->exception("Built-in modules can't be configured.", $node->getSpan());
         }
 
         $this->addExceptionSpan($node, function () use ($module, $node) {
