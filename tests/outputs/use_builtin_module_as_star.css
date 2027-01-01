@@ -1,0 +1,13 @@
+.globals {
+  compatible: true;
+  div: 5px;
+  clamp: 3px;
+  slash: x / y;
+  insert: "hXello";
+  split: ["a", "b"];
+  pi: 3.1415926536;
+}
+
+.shadowing {
+  pi: 3;
+}
