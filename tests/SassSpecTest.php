@@ -265,17 +265,17 @@ class SassSpecTest extends TestCase
 
         $fullInputs = $scss . "\n" . implode("\n", $includes);
 
-        // `@use` is currently only supported for the built-in `sass:math`
-        // module. Other built-in modules, userland modules and `@forward` are
-        // not implemented yet, so their specs stay skipped.
+        // `@use` is currently only supported for the built-in `sass:math` and
+        // `sass:list` modules. Other built-in modules, userland modules and
+        // `@forward` are not implemented yet, so their specs stay skipped.
         if (str_contains($fullInputs, '@forward ')) {
             $this->markTestSkipped('Sass module forwarding is not supported.');
         }
 
         if (preg_match_all('/@use\s+(["\'])([^"\']*+)\1/', $fullInputs, $useMatches)) {
             foreach ($useMatches[2] as $useUrl) {
-                if ($useUrl !== 'sass:math') {
-                    $this->markTestSkipped('Only the built-in sass:math module is supported.');
+                if (!\in_array($useUrl, ['sass:math', 'sass:list'], true)) {
+                    $this->markTestSkipped('Only the built-in sass:math and sass:list modules are supported.');
                 }
             }
         } elseif (str_contains($fullInputs, '@use ')) {
