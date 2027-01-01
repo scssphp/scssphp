@@ -163,27 +163,6 @@ class MapFunctions
     }
 
     /**
-     * Updates the specified value in $map by applying the $modify callback to
-     * it, then returns the resulting map.
-     *
-     * If more than one key is provided, this means the map targeted for update is
-     * nested within $map. The multiple $keys form a path of nested maps that
-     * leads to the targeted value, which is passed to $modify.
-     *
-     * If any value along the path (other than the last one) is not a map and
-     * $addNesting is `true`, this creates nested maps to match $keys and passes
-     * {@see SassNull} to $modify. Otherwise, this fails and returns $map with no
-     * changes.
-     *
-     * If no keys are provided, this passes $map directly to modify and returns
-     * the result.
-     *
-     * @param Value[] $keys
-     * @param callable(Value $old): Value $modify
-     *
-     * @param-immediately-invoked-callable $modify
-     */
-    /**
      * @param list<Value> $arguments
      */
     public static function setTwoArgs(array $arguments): Value
@@ -290,6 +269,27 @@ class MapFunctions
         return SassMap::create($result);
     }
 
+    /**
+     * Updates the specified value in $map by applying the $modify callback to
+     * it, then returns the resulting map.
+     *
+     * If more than one key is provided, this means the map targeted for update is
+     * nested within $map. The multiple $keys form a path of nested maps that
+     * leads to the targeted value, which is passed to $modify.
+     *
+     * If any value along the path (other than the last one) is not a map and
+     * $addNesting is `true`, this creates nested maps to match $keys and passes
+     * {@see SassNull} to $modify. Otherwise, this fails and returns $map with no
+     * changes.
+     *
+     * If no keys are provided, this passes $map directly to modify and returns
+     * the result.
+     *
+     * @param Value[] $keys
+     * @param callable(Value $old): Value $modify
+     *
+     * @param-immediately-invoked-callable $modify
+     */
     private static function modify(SassMap $map, array $keys, callable $modify, bool $addNesting = true): Value
     {
         $iterator = new \ArrayIterator($keys);
