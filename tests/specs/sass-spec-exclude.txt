@@ -4,7 +4,6 @@ core_functions/math/log/base/one_fuzzy
 core_functions/math/pow/base_negative_zero/fuzzy/with_exponent/negative_even_integer
 core_functions/math/pow/base_positive_zero/fuzzy/with_exponent/negative_even_integer
 core_functions/math/random/ignores_units
-core_functions/math/variables/min_number
 core_functions/modules/general/global
 directives/use/error/load/conflicting_namespace/built_in
 directives/import/implicit_dependencies/no_forward/use_in_both

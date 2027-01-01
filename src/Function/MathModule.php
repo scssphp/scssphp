@@ -108,7 +108,11 @@ final class MathModule
             'max-safe-integer' => SassNumber::create(9007199254740991),
             'min-safe-integer' => SassNumber::create(-9007199254740991),
             'max-number' => SassNumber::create(PHP_FLOAT_MAX),
-            'min-number' => SassNumber::create(PHP_FLOAT_MIN),
+            // dart-sass uses `double.minPositive`, the smallest positive
+            // representable double, which is subnormal: 4.9406564584124654e-324.
+            // PHP_FLOAT_MIN is only the smallest *normal* double and does not
+            // match; the literal below is the smallest subnormal value.
+            'min-number' => SassNumber::create(5.0e-324),
         ];
     }
 
