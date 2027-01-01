@@ -1,0 +1,11 @@
+.members {
+  parse: .foo .bar, .baz;
+  unify: (.a.b,);
+  un-unifiable: null;
+  super: false;
+  append: (.a-b,);
+  nest: (.a > .b,);
+  simple: .a, .b;
+  extend: .a .b, .c .b;
+  replace: (.c .b,);
+}

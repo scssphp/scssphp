@@ -78,6 +78,7 @@ use ScssPhp\ScssPhp\Ast\Sass\Statement\ForRule;
 use ScssPhp\ScssPhp\Ast\Sass\Statement\FunctionRule;
 use ScssPhp\ScssPhp\Ast\Sass\Statement\IfRule;
 use ScssPhp\ScssPhp\Ast\Sass\Statement\ImportRule;
+use ScssPhp\ScssPhp\Ast\Sass\Statement\UseRule;
 use ScssPhp\ScssPhp\Ast\Sass\Statement\IncludeRule;
 use ScssPhp\ScssPhp\Ast\Sass\Statement\LoudComment;
 use ScssPhp\ScssPhp\Ast\Sass\Statement\MediaRule;
@@ -112,10 +113,12 @@ use ScssPhp\ScssPhp\Exception\SimpleSassRuntimeException;
 use ScssPhp\ScssPhp\Extend\ConcreteExtensionStore;
 use ScssPhp\ScssPhp\Extend\Extension;
 use ScssPhp\ScssPhp\Extend\ExtensionStore;
+use ScssPhp\ScssPhp\Function\BuiltInModules;
 use ScssPhp\ScssPhp\Function\FunctionRegistry;
 use ScssPhp\ScssPhp\Importer\ImportCache;
 use ScssPhp\ScssPhp\Importer\Importer;
 use ScssPhp\ScssPhp\Logger\LoggerInterface;
+use ScssPhp\ScssPhp\Module\BuiltInModule;
 use ScssPhp\ScssPhp\Parser\InterpolationMap;
 use ScssPhp\ScssPhp\Parser\KeyframeSelectorParser;
 use ScssPhp\ScssPhp\SassCallable\BuiltInCallable;
@@ -175,6 +178,20 @@ class EvaluateVisitor implements StatementVisitor, ExpressionVisitor
      * @var array<string, SassCallable>
      */
     private array $builtInFunctions = [];
+
+    /**
+     * The built-in modules that can be loaded with `@use`, keyed by their URL.
+     *
+     * Mirrors dart-sass' `_builtInModules`, registered from the core module
+     * definitions in the evaluator's constructor. Only `sass:math` is
+     * implemented so far; the other `sass:*` modules expose their members
+     * globally but can't be loaded as modules yet (they're missing their
+     * module-exclusive members and aren't covered by the spec suite), so
+     * `@use`-ing them must fail rather than half-work.
+     *
+     * @var array<string, BuiltInModule>
+     */
+    private array $builtInModules = [];
 
     private readonly LoggerInterface $logger;
 
@@ -376,6 +393,11 @@ class EvaluateVisitor implements StatementVisitor, ExpressionVisitor
         $this->sourceMap = $sourceMap;
         $this->environment = Environment::create();
 
+        // Same as dart-sass registering the core modules into `_builtInModules`.
+        foreach (BuiltInModules::core() as $builtInModule) {
+            $this->builtInModules[(string) $builtInModule->getUrl()] = $builtInModule;
+        }
+
         $sassMetaUri = Uri::new('sass:meta');
         // These functions are defined in the context of the evaluator because
         // they need access to the environment or other local state.
@@ -386,8 +408,7 @@ class EvaluateVisitor implements StatementVisitor, ExpressionVisitor
                 $module = $arguments[1]->realNull()?->assertString('module');
 
                 if ($module !== null) {
-                    // TODO remove this when implementing modules
-                    throw new SassScriptException('Sass modules are not implemented yet.');
+                    return SassBoolean::create($this->getNullableModule($module)->variableExists(str_replace('_', '-', $variable->getText())));
                 }
 
                 return SassBoolean::create($this->environment->globalVariableExists(str_replace('_', '-', $variable->getText())));
@@ -402,8 +423,7 @@ class EvaluateVisitor implements StatementVisitor, ExpressionVisitor
                 $module = $arguments[1]->realNull()?->assertString('module');
 
                 if ($module !== null) {
-                    // TODO remove this when implementing modules
-                    throw new SassScriptException('Sass modules are not implemented yet.');
+                    return SassBoolean::create($this->getNullableModule($module)->functionExists(str_replace('_', '-', $variable->getText())));
                 }
 
                 return SassBoolean::create($this->environment->functionExists(str_replace('_', '-', $variable->getText())) || isset($this->builtInFunctions[$variable->getText()]) || FunctionRegistry::has($variable->getText()));
@@ -413,8 +433,7 @@ class EvaluateVisitor implements StatementVisitor, ExpressionVisitor
                 $module = $arguments[1]->realNull()?->assertString('module');
 
                 if ($module !== null) {
-                    // TODO remove this when implementing modules
-                    throw new SassScriptException('Sass modules are not implemented yet.');
+                    return SassBoolean::create($this->getNullableModule($module)->mixinExists(str_replace('_', '-', $variable->getText())));
                 }
 
                 return SassBoolean::create($this->environment->mixinExists(str_replace('_', '-', $variable->getText())));
@@ -445,8 +464,7 @@ class EvaluateVisitor implements StatementVisitor, ExpressionVisitor
                     $namespace = $module?->getText();
 
                     if ($namespace !== null) {
-                        // TODO remove this when implementing modules
-                        throw new SassScriptException('Sass modules are not implemented yet.');
+                        return $this->getNullableModule($module)->getFunction($normalizedName);
                     }
 
                     $local = $this->environment->getFunction($normalizedName);
@@ -471,8 +489,7 @@ class EvaluateVisitor implements StatementVisitor, ExpressionVisitor
                 \assert($this->callableNode !== null);
                 $callable = $this->addExceptionSpan($this->callableNode, function () use ($name, $module) {
                     if ($module !== null) {
-                        // TODO remove this when implementing modules
-                        throw new SassScriptException('Sass modules are not implemented yet.');
+                        return $this->getNullableModule($module)->getMixin(str_replace('_', '-', $name->getText()));
                     }
 
                     return $this->environment->getMixin(str_replace('_', '-', $name->getText()));
@@ -1305,6 +1322,57 @@ class EvaluateVisitor implements StatementVisitor, ExpressionVisitor
         return null;
     }
 
+    public function visitUseRule(UseRule $node): ?Value
+    {
+        $url = (string) $node->getUrl();
+
+        // Like dart-sass' `_loadModule`, which resolves built-in URLs from
+        // `_builtInModules` before anything else. Userland modules aren't
+        // supported yet, so any other URL fails to load.
+        $module = $this->builtInModules[$url] ?? null;
+
+        if ($module === null) {
+            // Userland modules aren't supported yet; only built-in `sass:*`
+            // modules can be loaded with `@use`.
+            throw $this->exception("Can't find stylesheet to import.", $node->getSpan());
+        }
+
+        if ($node->getConfiguration() !== []) {
+            // dart-sass throws from _loadModule with the @use rule's own span
+            // (ExplicitConfiguration carries the node), i.e. the whole rule is
+            // highlighted, not the first configured variable.
+            throw $this->exception("Built-in modules can't be configured.", $node->getSpan());
+        }
+
+        $this->addExceptionSpan($node, function () use ($module, $node) {
+            $this->environment->addModule($module, $node, $node->getNamespace());
+        });
+
+        return null;
+    }
+
+    /**
+     * Resolves the `$module` argument of the meta functions to a loaded
+     * module.
+     *
+     * Port of dart-sass' `_getNullableModule()` restricted to the string
+     * case (module reference values arrive with userland modules), including
+     * its distinct "no module with namespace" message.
+     */
+    private function getNullableModule(SassString $module): BuiltInModule
+    {
+        $loaded = $this->environment->findModule($module->getText());
+
+        if ($loaded === null) {
+            // Same message as dart-sass 1.77.6 Environment.getModule() (the
+            // version pinned by our sass-spec), used unchanged by the meta
+            // functions' module resolution.
+            throw new SassScriptException("There is no module with the namespace \"{$module->getText()}\".");
+        }
+
+        return $loaded;
+    }
+
     /**
      * Adds the stylesheet imported by $import to the current document.
      */
@@ -1463,7 +1531,7 @@ class EvaluateVisitor implements StatementVisitor, ExpressionVisitor
     public function visitIncludeRule(IncludeRule $node): ?Value
     {
         $mixin = $this->addExceptionSpan($node, function () use ($node) {
-            return $this->environment->getMixin($node->getName());
+            return $this->environment->getMixin($node->getName(), $node->getNamespace());
         });
 
         if (str_starts_with($node->getOriginalName(), '--') && $mixin instanceof UserDefinedCallable && !str_starts_with($mixin->getDeclaration()->getOriginalName(), '--')) {
@@ -1859,12 +1927,14 @@ class EvaluateVisitor implements StatementVisitor, ExpressionVisitor
     public function visitVariableDeclaration(VariableDeclaration $node): ?Value
     {
         if ($node->isGuarded()) {
-            $value = $this->addExceptionSpan($node, function () use ($node) {
-                return $this->environment->getVariable($node->getName());
-            });
+            if ($node->getNamespace() === null) {
+                $value = $this->addExceptionSpan($node, function () use ($node) {
+                    return $this->environment->getVariable($node->getName());
+                });
 
-            if ($value !== null && $value !== SassNull::create()) {
-                return null;
+                if ($value !== null && $value !== SassNull::create()) {
+                    return null;
+                }
             }
         }
 
@@ -1880,7 +1950,7 @@ class EvaluateVisitor implements StatementVisitor, ExpressionVisitor
 
         $value = $this->withoutSlash($node->getExpression()->accept($this), $node->getExpression());
         $this->addExceptionSpan($node, function () use ($value, $node) {
-            $this->environment->setVariable($node->getName(), $value, $this->expressionNode($node->getExpression()), $node->isGlobal());
+            $this->environment->setVariable($node->getName(), $value, $this->expressionNode($node->getExpression()), $node->getNamespace(), $node->isGlobal());
         });
 
         return null;
@@ -2019,7 +2089,7 @@ WARNING;
     public function visitVariableExpression(VariableExpression $node): Value
     {
         $result = $this->addExceptionSpan($node, function () use ($node) {
-            return $this->environment->getVariable($node->getName());
+            return $this->environment->getVariable($node->getName(), $node->getNamespace());
         });
 
         if ($result !== null) {
@@ -2135,7 +2205,7 @@ WARNING;
     public function visitFunctionExpression(FunctionExpression $node): Value
     {
         $function = $this->getStylesheet()->isPlainCss() ? null : $this->addExceptionSpan($node, function () use ($node) {
-            return $this->environment->getFunction($node->getName());
+            return $this->environment->getFunction($node->getName(), $node->getNamespace());
         });
 
         if ($function === null) {

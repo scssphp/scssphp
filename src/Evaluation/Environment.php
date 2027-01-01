@@ -13,6 +13,9 @@
 namespace ScssPhp\ScssPhp\Evaluation;
 
 use ScssPhp\ScssPhp\Ast\AstNode;
+use ScssPhp\ScssPhp\Exception\MultiSpanSassScriptException;
+use ScssPhp\ScssPhp\Exception\SassScriptException;
+use ScssPhp\ScssPhp\Module\BuiltInModule;
 use ScssPhp\ScssPhp\SassCallable\SassCallable;
 use ScssPhp\ScssPhp\SassCallable\UserDefinedCallable;
 use ScssPhp\ScssPhp\Value\Value;
@@ -103,6 +106,38 @@ final class Environment
     private array $mixinIndices = [];
 
     /**
+     * The built-in modules loaded by `@use` rules, keyed by their namespace.
+     *
+     * A module loaded with `@use "..." as *` is not stored here; its members
+     * are made available without a namespace instead (which is not yet
+     * supported for built-in modules).
+     *
+     * @var array<string, BuiltInModule>
+     */
+    private array $modules;
+
+    /**
+     * The nodes of the `@use` rule for each module in {@see modules}, used for
+     * error reporting.
+     *
+     * @var array<string, AstNode>
+     */
+    private array $namespaceNodes;
+
+    /**
+     * The modules loaded with `@use "..." as *`, in load order, mapping each
+     * module to the `@use` node that loaded it.
+     *
+     * Their members are visible without a namespace, behind the members
+     * declared in the scopes themselves, like dart-sass' `_globalModules`.
+     * The `_allModules` bookkeeping of dart-sass is only needed for userland
+     * modules (CSS output merging, forwarding) and comes with them.
+     *
+     * @var \SplObjectStorage<BuiltInModule, AstNode>
+     */
+    private readonly \SplObjectStorage $globalModules;
+
+    /**
      * The content block passed to the lexically-enclosing mixin, or `null` if
      * this is not in a mixin, or if no content block was passed.
      */
@@ -136,7 +171,7 @@ final class Environment
 
     public static function create(): Environment
     {
-        return new Environment([new \ArrayObject()], [new \ArrayObject()], [new \ArrayObject()], [new \ArrayObject()]);
+        return new Environment([new \ArrayObject()], [new \ArrayObject()], [new \ArrayObject()], [new \ArrayObject()], [], [], new \SplObjectStorage());
     }
 
     /**
@@ -144,13 +179,19 @@ final class Environment
      * @param array<int, \ArrayObject<string, AstNode>>      $variableNodes
      * @param array<int, \ArrayObject<string, SassCallable>> $functions
      * @param array<int, \ArrayObject<string, SassCallable>> $mixins
+     * @param array<string, BuiltInModule>                   $modules
+     * @param array<string, AstNode>                         $namespaceNodes
+     * @param \SplObjectStorage<BuiltInModule, AstNode>      $globalModules
      */
-    private function __construct(array $variables, array $variableNodes, array $functions, array $mixins, ?UserDefinedCallable $content = null)
+    private function __construct(array $variables, array $variableNodes, array $functions, array $mixins, array $modules, array $namespaceNodes, \SplObjectStorage $globalModules, ?UserDefinedCallable $content = null)
     {
         $this->variables = $variables;
         $this->variableNodes = $variableNodes;
         $this->functions = $functions;
         $this->mixins = $mixins;
+        $this->modules = $modules;
+        $this->namespaceNodes = $namespaceNodes;
+        $this->globalModules = $globalModules;
         $this->content = $content;
     }
 
@@ -181,7 +222,7 @@ final class Environment
      */
     public function closure(): Environment
     {
-        return new Environment($this->variables, $this->variableNodes, $this->functions, $this->mixins, $this->content);
+        return new Environment($this->variables, $this->variableNodes, $this->functions, $this->mixins, $this->modules, $this->namespaceNodes, $this->globalModules, $this->content);
     }
 
     /**
@@ -193,15 +234,132 @@ final class Environment
      */
     public function forImport(): Environment
     {
-        return new Environment($this->variables, $this->variableNodes, $this->functions, $this->mixins, $this->content);
+        return new Environment($this->variables, $this->variableNodes, $this->functions, $this->mixins, $this->modules, $this->namespaceNodes, $this->globalModules, $this->content);
     }
 
-    public function getVariable(string $name): ?Value
+    /**
+     * Adds $module to the set of modules visible in this environment under
+     * $namespace.
+     *
+     * If $namespace is `null`, the module's members are added to the global
+     * scope rather than being namespaced.
+     *
+     * @throws SassScriptException if there's already a module with the given namespace
+     */
+    public function addModule(BuiltInModule $module, AstNode $nodeWithSpan, ?string $namespace): void
     {
+        if ($namespace === null) {
+            // `@use "..." as *` makes the module's members available globally,
+            // like dart-sass registering it in `_globalModules`.
+            foreach ($module->getVariableNames() as $variableName) {
+                if (isset($this->variables[0][$variableName])) {
+                    throw new SassScriptException('This module and the new module both define a variable named "$' . $variableName . '".');
+                }
+            }
+
+            $this->globalModules[$module] = $nodeWithSpan;
+
+            return;
+        }
+
+        if (isset($this->modules[$namespace])) {
+            throw new SassScriptException("There's already a module with namespace \"$namespace\".");
+        }
+
+        $this->modules[$namespace] = $module;
+        $this->namespaceNodes[$namespace] = $nodeWithSpan;
+    }
+
+    /**
+     * Returns the module loaded under $namespace.
+     *
+     * @throws SassScriptException if there's no module with the given namespace
+     */
+    private function getModule(string $namespace): BuiltInModule
+    {
+        if (isset($this->modules[$namespace])) {
+            return $this->modules[$namespace];
+        }
+
+        throw new SassScriptException("There is no module with the namespace \"$namespace\".");
+    }
+
+    /**
+     * Returns the module loaded under $namespace, or null.
+     *
+     * This is the nullable lookup used by the `$module:` argument of the
+     * meta functions, like dart-sass' `Environment.getModule`.
+     */
+    public function findModule(string $namespace): ?BuiltInModule
+    {
+        return $this->modules[$namespace] ?? null;
+    }
+
+    /**
+     * Returns the result of $callback for exactly one module loaded with
+     * `@use "..." as *`, or null if $callback returns null for all of them.
+     *
+     * Port of dart-sass' `_fromOneModule`, restricted to the global modules:
+     * the `_importedModules` and `_nestedForwardedModules` steps belong to
+     * userland modules and arrive with them.
+     *
+     * The $type should be the singular name of the member type ("variable",
+     * "function", "mixin"); it is used for the ambiguity error message.
+     *
+     * @param callable(BuiltInModule, string): mixed $callback The callback to run
+     * per module; it receives the member $name for identity purposes, like
+     * dart-sass' `module.variableIdentity(name)`.
+     *
+     * @return mixed
+     */
+    private function fromOneModule(string $name, string $type, callable $callback)
+    {
+        $value = null;
+        $identity = null;
+
+        foreach ($this->globalModules as $module) {
+            $valueInModule = $callback($module, $name);
+
+            if ($valueInModule === null) {
+                continue;
+            }
+
+            // dart-sass compares callable identity, and `module.variableIdentity(name)`
+            // (the value itself for built-in modules) otherwise: comparing object
+            // identity covers both cases.
+            if ($valueInModule === $identity) {
+                continue;
+            }
+
+            if ($value !== null) {
+                // Note: dart-sass labels every contributing @use with "includes $type"
+                // as a secondary span; scssphp's secondary-span map is keyed by label
+                // and can currently only render one, so the last contributing module
+                // is reported. The message and primary label match dart-sass exactly.
+                throw new MultiSpanSassScriptException(
+                    "This $type is available from multiple global modules.",
+                    "$type use",
+                    ['includes ' . $type => $this->globalModules[$module]->getSpan()]
+                );
+            }
+
+            $value = $valueInModule;
+            $identity = $valueInModule;
+        }
+
+        return $value;
+    }
+
+    public function getVariable(string $name, ?string $namespace = null): ?Value
+    {
+        if ($namespace !== null) {
+            return $this->getModule($namespace)->getVariable($name);
+        }
+
         if ($this->lastVariableName === $name) {
             assert($this->lastVariableIndex !== null);
 
-            return $this->variables[$this->lastVariableIndex][$name] ?? null;
+            return $this->variables[$this->lastVariableIndex][$name] ?? $this->getVariableFromGlobalModule($name);
         }
 
         $index = $this->variableIndices[$name] ?? null;
@@ -210,20 +368,32 @@ final class Environment
             $this->lastVariableName = $name;
             $this->lastVariableIndex = $index;
 
-            return $this->variables[$index][$name] ?? null;
+            return $this->variables[$index][$name] ?? $this->getVariableFromGlobalModule($name);
         }
 
         $index = $this->variableIndex($name);
 
         if ($index === null) {
-            return null;
+            return $this->getVariableFromGlobalModule($name);
         }
 
         $this->lastVariableName = $name;
         $this->lastVariableIndex = $index;
         $this->variableIndices[$name] = $index;
 
-        return $this->variables[$index][$name] ?? null;
+        return $this->variables[$index][$name] ?? $this->getVariableFromGlobalModule($name);
+    }
+
+    /**
+     * Returns the value of the variable named $name from a module loaded with
+     * `@use "..." as *`, or null if no such variable is declared in any of them.
+     */
+    private function getVariableFromGlobalModule(string $name): ?Value
+    {
+        $value = $this->fromOneModule($name, 'variable', fn (BuiltInModule $module) => $module->getVariable($name));
+        \assert($value instanceof Value || $value === null);
+
+        return $value;
     }
 
     public function getVariableNode(string $name): ?AstNode
@@ -259,9 +429,9 @@ final class Environment
     /**
      * Returns whether a variable named $name exists.
      */
-    public function variableExists(string $name): bool
+    public function variableExists(string $name, ?string $namespace = null): bool
     {
-        return $this->getVariable($name) !== null;
+        return $this->getVariable($name, $namespace) !== null;
     }
 
     /**
@@ -269,7 +439,7 @@ final class Environment
      */
     public function globalVariableExists(string $name): bool
     {
-        return isset($this->variables[0][$name]);
+        return isset($this->variables[0][$name]) || $this->getVariableFromGlobalModule($name) !== null;
     }
 
     /**
@@ -294,8 +464,14 @@ final class Environment
      * Otherwise, if the variable was already defined, it'll set it in the
      * previous scope. If it's undefined, it'll set it in the current scope.
      */
-    public function setVariable(string $name, Value $value, AstNode $nodeWithSpan, bool $global = false): void
+    public function setVariable(string $name, Value $value, AstNode $nodeWithSpan, ?string $namespace = null, bool $global = false): void
     {
+        if ($namespace !== null) {
+            $this->getModule($namespace)->setVariable($name, $value, $nodeWithSpan);
+
+            return;
+        }
+
         if ($global || $this->atRoot()) {
             // Don't set the index if there's already a variable with the given name,
             // since local accesses should still return the local variable.
@@ -303,6 +479,19 @@ final class Environment
                 $this->lastVariableName = $name;
                 $this->lastVariableIndex = 0;
                 $this->variableIndices[$name] = 0;
+            }
+
+            // If this module doesn't already contain a variable named $name, try
+            // setting it in a global module, like dart-sass.
+            if (!isset($this->variables[0][$name])) {
+                $moduleWithName = $this->fromOneModule($name, 'variable', fn (BuiltInModule $module) => $module->variableExists($name) ? $module : null);
+                \assert($moduleWithName instanceof BuiltInModule || $moduleWithName === null);
+
+                if ($moduleWithName !== null) {
+                    $moduleWithName->setVariable($name, $value, $nodeWithSpan);
+
+                    return;
+                }
             }
 
             $this->variables[0][$name] = $value;
@@ -347,22 +536,38 @@ final class Environment
         $this->variableNodes[$index][$name] = $nodeWithSpan;
     }
 
-    public function getFunction(string $name): ?SassCallable
+    public function getFunction(string $name, ?string $namespace = null): ?SassCallable
     {
+        if ($namespace !== null) {
+            return $this->getModule($namespace)->getFunction($name);
+        }
+
         $index = $this->functionIndices[$name] ?? null;
 
         if ($index !== null) {
-            return $this->functions[$index][$name] ?? null;
+            return $this->functions[$index][$name] ?? $this->getFunctionFromGlobalModule($name);
         }
 
         $index = $this->functionIndex($name);
         if ($index === null) {
-            return null;
+            return $this->getFunctionFromGlobalModule($name);
         }
 
         $this->functionIndices[$name] = $index;
 
-        return $this->functions[$index][$name] ?? null;
+        return $this->functions[$index][$name] ?? $this->getFunctionFromGlobalModule($name);
+    }
+
+    /**
+     * Returns the function named $name from a module loaded with
+     * `@use "..." as *`, or null if none of them declares it.
+     */
+    private function getFunctionFromGlobalModule(string $name): ?SassCallable
+    {
+        $value = $this->fromOneModule($name, 'function', fn (BuiltInModule $module) => $module->getFunction($name));
+        \assert($value instanceof SassCallable || $value === null);
+
+        return $value;
     }
 
     /**
@@ -383,9 +588,9 @@ final class Environment
     /**
      * Returns whether a function named $name exists.
      */
-    public function functionExists(string $name): bool
+    public function functionExists(string $name, ?string $namespace = null): bool
     {
-        return $this->getFunction($name) !== null;
+        return $this->getFunction($name, $namespace) !== null;
     }
 
     public function setFunction(SassCallable $callable): void
@@ -396,22 +601,45 @@ final class Environment
         $this->functions[$index][$name] = $callable;
     }
 
-    public function getMixin(string $name): ?SassCallable
+    public function getMixin(string $name, ?string $namespace = null): ?SassCallable
     {
+        if ($namespace !== null) {
+            // Built-in modules don't expose any mixins, but we still resolve the
+            // module so an unknown namespace produces the right error.
+            $this->getModule($namespace);
+
+            return null;
+        }
+
         $index = $this->mixinIndices[$name] ?? null;
 
         if ($index !== null) {
-            return $this->mixins[$index][$name] ?? null;
+            return $this->mixins[$index][$name] ?? $this->getMixinFromGlobalModule($name);
         }
 
         $index = $this->mixinIndex($name);
         if ($index === null) {
-            return null;
+            return $this->getMixinFromGlobalModule($name);
         }
 
         $this->mixinIndices[$name] = $index;
 
-        return $this->mixins[$index][$name] ?? null;
+        return $this->mixins[$index][$name] ?? $this->getMixinFromGlobalModule($name);
+    }
+
+    /**
+     * Returns the mixin named $name from a module loaded with `@use "..." as *`.
+     *
+     * Built-in modules don't expose any mixins, so the callback always yields
+     * null for them; the fallback structure mirrors dart-sass'
+     * `_getMixinFromGlobalModule` and becomes meaningful with userland modules.
+     */
+    private function getMixinFromGlobalModule(string $name): ?SassCallable
+    {
+        $value = $this->fromOneModule($name, 'mixin', fn (BuiltInModule $module) => null);
+        \assert($value instanceof SassCallable || $value === null);
+
+        return $value;
     }
 
     /**
@@ -432,9 +660,9 @@ final class Environment
     /**
      * Returns whether a mixin named $name exists.
      */
-    public function mixinExists(string $name): bool
+    public function mixinExists(string $name, ?string $namespace = null): bool
     {
-        return $this->getMixin($name) !== null;
+        return $this->getMixin($name, $namespace) !== null;
     }
 
     public function setMixin(SassCallable $callable): void

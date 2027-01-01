@@ -307,6 +307,171 @@ class ColorFunctions
     }
 
     /**
+     * The module-exclusive `sass:color` functions and the module variants of
+     * the CSS-overload functions, ported from dart-sass'
+     * `lib/src/functions/color.dart` module list (version 1.77.6).
+     *
+     * In dart-sass the module callables are distinct from the global ones:
+     * their CSS-filter fallback only triggers for plain numbers (not for
+     * special numbers such as `var()` or `calc()`), and it emits the
+     * `color-module-compat` deprecation first.
+     */
+    /**
+     * @param list<Value> $arguments
+     */
+    public static function moduleInvert(array $arguments): Value
+    {
+        $weight = $arguments[1]->assertNumber('weight');
+
+        if ($arguments[0] instanceof SassNumber) {
+            if ($weight->getValue() !== 100.0 || !$weight->hasUnit('%')) {
+                throw new SassScriptException('Only one argument may be passed to the plain-CSS invert() function.');
+            }
+
+            $result = self::functionString('invert', [$arguments[0]]);
+            Warn::forDeprecation("Passing a number ({$arguments[0]}) to color.invert() is deprecated.\n\nRecommendation: $result", Deprecation::colorModuleCompat);
+
+            return $result;
+        }
+
+        $color = $arguments[0]->assertColor('color');
+        $inverse = $color->changeRgb(255 - $color->getRed(), 255 - $color->getGreen(), 255 - $color->getBlue());
+
+        return self::mixColors($inverse, $color, $weight);
+    }
+
+    /**
+     * @param list<Value> $arguments
+     */
+    public static function moduleGrayscale(array $arguments): Value
+    {
+        if ($arguments[0] instanceof SassNumber) {
+            $result = self::functionString('grayscale', [$arguments[0]]);
+            Warn::forDeprecation("Passing a number ({$arguments[0]}) to color.grayscale() is deprecated.\n\nRecommendation: $result", Deprecation::colorModuleCompat);
+
+            return $result;
+        }
+
+        $color = $arguments[0]->assertColor('color');
+
+        return $color->changeHsl(saturation: 0);
+    }
+
+    /**
+     * @param list<Value> $arguments
+     */
+    public static function moduleOpacity(array $arguments): Value
+    {
+        if ($arguments[0] instanceof SassNumber) {
+            $result = self::functionString('opacity', [$arguments[0]]);
+            // The missing ")" is part of dart-sass itself (color.dart 1.77.6).
+            Warn::forDeprecation("Passing a number ({$arguments[0]} to color.opacity() is deprecated.\n\nRecommendation: $result", Deprecation::colorModuleCompat);
+
+            return $result;
+        }
+
+        $color = $arguments[0]->assertColor('color');
+
+        return SassNumber::create($color->getAlpha());
+    }
+
+    /**
+     * @param list<Value> $arguments
+     */
+    public static function moduleAlpha(array $arguments): Value
+    {
+        $argument = $arguments[0];
+
+        if ($argument instanceof SassString && !$argument->hasQuotes() && preg_match('/^[a-zA-Z]+\s*=/', $argument->getText())) {
+            $result = self::functionString('alpha', [$argument]);
+            Warn::forDeprecation("Using color.alpha() for a Microsoft filter is deprecated.\n\nRecommendation: $result", Deprecation::colorModuleCompat);
+
+            return $result;
+        }
+
+        $color = $argument->assertColor('color');
+
+        return SassNumber::create($color->getAlpha());
+    }
+
+    /**
+     * @param list<Value> $arguments
+     */
+    public static function moduleAlphaVariadic(array $arguments): Value
+    {
+        $argList = $arguments[0]->asList();
+
+        if ($argList !== [] && IterableUtil::every($argList, fn ($argument) => $argument instanceof SassString && !$argument->hasQuotes() && preg_match('/^[a-zA-Z]+\s*=/', $argument->getText()))) {
+            $result = self::functionString('alpha', $argList);
+            Warn::forDeprecation("Using color.alpha() for a Microsoft filter is deprecated.\n\nRecommendation: $result", Deprecation::colorModuleCompat);
+
+            return $result;
+        }
+
+        $argumentCount = \count($argList);
+        \assert($argumentCount !== 1);
+
+        if ($argumentCount === 0) {
+            throw new SassScriptException('Missing argument $color.');
+        }
+
+        throw new SassScriptException("Only 1 argument allowed, but $argumentCount were passed.");
+    }
+
+    /**
+     * @param list<Value> $arguments
+     */
+    public static function hwb(array $arguments): Value
+    {
+        $alpha = $arguments[3] ?? null;
+        $hue = self::angleValue($arguments[0], 'hue');
+        $whiteness = $arguments[1]->assertNumber('whiteness');
+        $blackness = $arguments[2]->assertNumber('blackness');
+
+        $whiteness->assertUnit('%', 'whiteness');
+        $blackness->assertUnit('%', 'blackness');
+
+        return SassColor::hwb(
+            $hue,
+            $whiteness->valueInRange(0, 100, 'whiteness'),
+            $blackness->valueInRange(0, 100, 'blackness'),
+            $alpha !== null ? self::percentageOrUnitless($alpha->assertNumber('alpha'), 1, 'alpha') : 1.0
+        );
+    }
+
+    /**
+     * @param list<Value> $arguments
+     */
+    public static function hwbOneArgs(array $arguments): Value
+    {
+        // Unlike rgb(), hwb() doesn't pass through variable strings: dart-sass
+        // turns a non-numeric parse result into an error here.
+        $parsed = self::parseChannels('hwb', ['$hue', '$whiteness', '$blackness'], $arguments[0]);
+
+        if ($parsed instanceof SassString) {
+            throw new SassScriptException("Expected numeric channels, got \"$parsed\".");
+        }
+
+        return self::hwb($parsed);
+    }
+
+    /**
+     * @param list<Value> $arguments
+     */
+    public static function whiteness(array $arguments): Value
+    {
+        return SassNumber::create($arguments[0]->assertColor('color')->getWhiteness(), '%');
+    }
+
+    /**
+     * @param list<Value> $arguments
+     */
+    public static function blackness(array $arguments): Value
+    {
+        return SassNumber::create($arguments[0]->assertColor('color')->getBlackness(), '%');
+    }
+
+    /**
      * @param list<Value> $arguments
      */
     public static function red(array $arguments): Value

@@ -14,6 +14,7 @@ namespace ScssPhp\ScssPhp\Function;
 
 use League\Uri\Uri;
 use ScssPhp\ScssPhp\SassCallable\BuiltInCallable;
+use ScssPhp\ScssPhp\Value\SassNumber;
 use ScssPhp\ScssPhp\Value\Value;
 
 /**
@@ -22,7 +23,7 @@ use ScssPhp\ScssPhp\Value\Value;
 class FunctionRegistry
 {
     /**
-     * @var array<string, array{overloads: array<string, callable(list<Value>): Value>, url?: string, canonical_name?: string}>
+     * @var array<string, array{overloads: array<string, callable(list<Value>): Value>, url?: string, module?: string, canonical_name?: string}>
      */
     private const BUILTIN_FUNCTIONS = [
         // sass:color
@@ -96,7 +97,7 @@ class FunctionRegistry
         'map-merge' => ['overloads' => [
             '$map1, $map2' => [MapFunctions::class, 'mergeTwoArgs'],
             '$map1, $args...' => [MapFunctions::class, 'mergeVariadic'],
-        ], 'canonical_name' => 'merge'],
+        ], 'module' => 'sass:map', 'canonical_name' => 'merge'],
         'map-remove' => ['overloads' => [
             // Because the signature below has an explicit `$key` argument, it doesn't
             // allow zero keys to be passed. We want to allow that case, so we add an
@@ -105,7 +106,7 @@ class FunctionRegistry
             // The first argument has special handling so that the $key parameter can be
             // passed by name.
             '$map, $key, $keys...' => [MapFunctions::class, 'remove'],
-        ], 'canonical_name' => 'remove'],
+        ], 'module' => 'sass:map', 'canonical_name' => 'remove'],
         'map-keys' => ['overloads' => ['$map' => [MapFunctions::class, 'keys']], 'url' => 'sass:map', 'canonical_name' => 'keys'],
         'map-values' => ['overloads' => ['$map' => [MapFunctions::class, 'values']], 'url' => 'sass:map', 'canonical_name' => 'values'],
         'map-has-key' => ['overloads' => ['$map, $key, $keys...' => [MapFunctions::class, 'hasKey']], 'url' => 'sass:map', 'canonical_name' => 'has-key'],
@@ -189,6 +190,40 @@ class FunctionRegistry
     public static function isBuiltinFunction(string $name): bool
     {
         return isset(self::BUILTIN_FUNCTIONS[$name]) || \in_array($name, self::SPECIAL_META_GLOBAL_FUNCTIONS, true);
+    }
+
+    /**
+     * The global builtin functions that are members of the built-in module at
+     * $url, keyed and exposed by their canonical module name.
+     *
+     * Functions whose global name differs from their module name (e.g.
+     * `comparable` globally vs `compatible` in `sass:math`) appear inside the
+     * module under their canonical name only, like in dart-sass where the
+     * module and global lists are declared separately.
+     *
+     * Membership is marked by `url` (also used for the declaration spans) or
+     * by `module` alone for callables that dart-sass builds through
+     * `BuiltInCallable.overloadedFunction()` without a URL, so their argument
+     * errors report a declaration span without a module origin.
+     *
+     * @return array<string, BuiltInCallable>
+     */
+    public static function moduleFunctions(string $url): array
+    {
+        $functions = [];
+
+        foreach (self::BUILTIN_FUNCTIONS as $name => $definition) {
+            $moduleUrl = $definition['url'] ?? $definition['module'] ?? null;
+
+            if ($moduleUrl !== $url) {
+                continue;
+            }
+
+            $canonicalName = $definition['canonical_name'] ?? $name;
+            $functions[$canonicalName] = BuiltInCallable::overloadedFunction($canonicalName, $definition['overloads'], isset($definition['url']) ? Uri::new($definition['url']) : null);
+        }
+
+        return $functions;
     }
 
     /**
