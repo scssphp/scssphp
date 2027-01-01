@@ -43,6 +43,7 @@ final class BuiltInModules
             ListModule::module(),
             StringModule::module(),
             MapModule::module(),
+            SelectorModule::module(),
         ];
     }
 

@@ -97,7 +97,6 @@ class StringModuleTest extends TestCase
     {
         yield 'color' => ['sass:color'];
         yield 'meta' => ['sass:meta'];
-        yield 'selector' => ['sass:selector'];
         yield 'bogus' => ['sass:bogus'];
         yield 'userland' => ['library'];
     }
