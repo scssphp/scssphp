@@ -86,6 +86,11 @@ enum Deprecation: string
     case featureExists = 'feature-exists';
 
     /**
+     * Deprecation for using color module functions in place of plain CSS functions.
+     */
+    case colorModuleCompat = 'color-module-compat';
+
+    /**
      * Used for deprecations coming from user-authored code.
      */
     case userAuthored = 'user-authored';
@@ -106,12 +111,15 @@ enum Deprecation: string
             self::cssFunctionMixin => 'Function and mixin names beginning with --.',
             self::mixedDecls => 'Declarations after or between nested rules.',
             self::featureExists => 'meta.feature-exists',
+            self::colorModuleCompat => 'Using color module functions in place of plain CSS functions.',
             self::userAuthored => null,
         };
     }
 
     /**
-     * The version in which this feature was first deprecated.
+     * The scssphp version in which this deprecation became active in scssphp,
+     * or null when scssphp does not warn about it yet (treated as a future
+     * deprecation). These are scssphp release versions, not Dart Sass ones.
      */
     public function getDeprecatedIn(): ?string
     {
@@ -129,6 +137,12 @@ enum Deprecation: string
             self::cssFunctionMixin => '2.0.0',
             self::mixedDecls => '2.0.0',
             self::featureExists => '2.0.0',
+            // This enum records scssphp versions (when the deprecation
+            // became active in scssphp), not Dart Sass versions: Dart
+            // itself deprecated color-module-compat in its 1.23.0, while
+            // scssphp emits the warning from 2.2.0 on (the release
+            // shipping the sass:color module).
+            self::colorModuleCompat => '2.2.0',
             self::userAuthored => null,
         };
     }

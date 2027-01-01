@@ -95,7 +95,6 @@ class StringModuleTest extends TestCase
 
     public static function provideUnsupportedModuleUrls(): iterable
     {
-        yield 'color' => ['sass:color'];
         yield 'meta' => ['sass:meta'];
         yield 'bogus' => ['sass:bogus'];
         yield 'userland' => ['library'];

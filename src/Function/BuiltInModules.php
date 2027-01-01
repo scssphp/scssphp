@@ -44,6 +44,7 @@ final class BuiltInModules
             StringModule::module(),
             MapModule::module(),
             SelectorModule::module(),
+            ColorModule::module(),
         ];
     }
 
