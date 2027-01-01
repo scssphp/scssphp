@@ -168,6 +168,22 @@ class ListFunctions
         return SassBoolean::create($arguments[0]->hasBrackets());
     }
 
+    /**
+     * @param list<Value> $arguments
+     */
+    public static function slash(array $arguments): Value
+    {
+        // Port of dart-sass' list.slash(): a list of at least two elements,
+        // joined with slashes.
+        $list = $arguments[0]->asList();
+
+        if (\count($list) < 2) {
+            throw new SassScriptException('At least two elements are required.');
+        }
+
+        return new SassList($list, ListSeparator::SLASH);
+    }
+
     private static function getAutoJoinSeparator(ListSeparator $separator1, ListSeparator $separator2): ListSeparator
     {
         if ($separator1 === ListSeparator::UNDECIDED && $separator2 === ListSeparator::UNDECIDED) {

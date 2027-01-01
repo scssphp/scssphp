@@ -1,0 +1,22 @@
+@use "sass:string";
+@use "sass:string" as s;
+
+.splitting {
+    basic: string.split("a-b-c", "-");
+    limit: string.split("a, b, c, d", ", ", 2);
+    no-match: string.split("abc", "-");
+    trailing: string.split("a-b-", "-");
+}
+
+.corners {
+    empty-string: string.split("", "-");
+    empty-separator: string.split("abc", "");
+    unquoted: string.split(unquote("x-y"), "-");
+}
+
+.renamed {
+    joined: s.split("a/b/c", "/", 1);
+    length: s.length("abcd");
+    upper: s.to-upper-case("hello");
+    insert: s.insert("hello", "X", 2);
+}

@@ -12,7 +12,10 @@
 
 namespace ScssPhp\ScssPhp\Function;
 
+use ScssPhp\ScssPhp\Exception\SassScriptException;
 use ScssPhp\ScssPhp\Util\StringUtil;
+use ScssPhp\ScssPhp\Value\ListSeparator;
+use ScssPhp\ScssPhp\Value\SassList;
 use ScssPhp\ScssPhp\Value\SassNull;
 use ScssPhp\ScssPhp\Value\SassNumber;
 use ScssPhp\ScssPhp\Value\SassString;
@@ -185,6 +188,55 @@ final class StringFunctions
 
         // The leading "u" ensures that the result is a valid identifier.
         return new SassString('u' . str_pad(base_convert((string) self::$previousId, 10, 36), 6, '0', STR_PAD_LEFT), false);
+    }
+
+    /**
+     * @param list<Value> $arguments
+     */
+    public static function split(array $arguments): Value
+    {
+        $string = $arguments[0]->assertString('string');
+        $separator = $arguments[1]->assertString('separator');
+        $limit = $arguments[2]->realNull()?->assertNumber('limit')?->assertInt('limit');
+
+        if ($limit !== null && $limit < 1) {
+            throw new SassScriptException("\$limit: Must be 1 or greater, was $limit.");
+        }
+
+        if ($string->getText() === '') {
+            return SassList::createEmpty(ListSeparator::COMMA, true);
+        }
+
+        // Sass strings are sequences of unicode codepoints.
+        if ($separator->getText() === '') {
+            return new SassList(array_map(static function (string $codepoint) use ($string): SassString {
+                return new SassString($codepoint, $string->hasQuotes());
+            }, mb_str_split($string->getText())), ListSeparator::COMMA, true);
+        }
+
+        // Port of dart-sass' split loop: the limit counts the number of
+        // splits performed, so the resulting list has at most $limit + 1
+        // chunks and the last one holds the remainder.
+        $chunks = [];
+        $text = $string->getText();
+        $separatorText = $separator->getText();
+        $offset = 0;
+        $splits = 0;
+
+        while (($pos = strpos($text, $separatorText, $offset)) !== false) {
+            $chunks[] = substr($text, $offset, $pos - $offset);
+            $offset = $pos + strlen($separatorText);
+
+            $splits++;
+            if ($limit !== null && $splits === $limit) {
+                break;
+            }
+        }
+        $chunks[] = substr($text, $offset);
+
+        return new SassList(array_map(static function (string $chunk) use ($string): SassString {
+            return new SassString($chunk, $string->hasQuotes());
+        }, $chunks), ListSeparator::COMMA, true);
     }
 
     /**
