@@ -59,9 +59,8 @@ class MathModuleTest extends TestCase
     }
 
     /**
-     * Only `sass:math` is registered as a loadable built-in module so far; the
-     * other `sass:*` modules expose their members globally but can't be loaded
-     * with `@use` yet, and userland modules are not supported at all.
+     * Modules that are not registered in {@see \ScssPhp\ScssPhp\Function\BuiltInModules::core()}
+     * yet can't be loaded, even though their functions exist globally.
      *
      * @dataProvider provideUnsupportedModuleUrls
      */
@@ -75,7 +74,6 @@ class MathModuleTest extends TestCase
     public static function provideUnsupportedModuleUrls(): iterable
     {
         yield 'color' => ['sass:color'];
-        yield 'list' => ['sass:list'];
         yield 'map' => ['sass:map'];
         yield 'meta' => ['sass:meta'];
         yield 'selector' => ['sass:selector'];

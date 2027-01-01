@@ -113,8 +113,8 @@ use ScssPhp\ScssPhp\Exception\SimpleSassRuntimeException;
 use ScssPhp\ScssPhp\Extend\ConcreteExtensionStore;
 use ScssPhp\ScssPhp\Extend\Extension;
 use ScssPhp\ScssPhp\Extend\ExtensionStore;
+use ScssPhp\ScssPhp\Function\BuiltInModules;
 use ScssPhp\ScssPhp\Function\FunctionRegistry;
-use ScssPhp\ScssPhp\Function\MathModule;
 use ScssPhp\ScssPhp\Importer\ImportCache;
 use ScssPhp\ScssPhp\Importer\Importer;
 use ScssPhp\ScssPhp\Logger\LoggerInterface;
@@ -394,7 +394,7 @@ class EvaluateVisitor implements StatementVisitor, ExpressionVisitor
         $this->environment = Environment::create();
 
         // Same as dart-sass registering the core modules into `_builtInModules`.
-        foreach ([MathModule::module()] as $builtInModule) {
+        foreach (BuiltInModules::core() as $builtInModule) {
             $this->builtInModules[(string) $builtInModule->getUrl()] = $builtInModule;
         }
 

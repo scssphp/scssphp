@@ -16,6 +16,7 @@ use PHPUnit\Framework\TestCase;
 use ScssPhp\ScssPhp\Compiler;
 use ScssPhp\ScssPhp\Deprecation;
 use ScssPhp\ScssPhp\Exception\SassException;
+use ScssPhp\ScssPhp\Function\BuiltInModules;
 use ScssPhp\ScssPhp\Logger\StreamLogger;
 
 /**
@@ -265,17 +266,18 @@ class SassSpecTest extends TestCase
 
         $fullInputs = $scss . "\n" . implode("\n", $includes);
 
-        // `@use` is currently only supported for the built-in `sass:math` and
-        // `sass:list` modules. Other built-in modules, userland modules and
-        // `@forward` are not implemented yet, so their specs stay skipped.
+        // `@use` is currently only supported for the built-in modules listed
+        // in {@see BuiltInModules::supportedUrls()}. The other built-in
+        // modules, userland modules and `@forward` are not implemented yet,
+        // so their specs stay skipped.
         if (str_contains($fullInputs, '@forward ')) {
             $this->markTestSkipped('Sass module forwarding is not supported.');
         }
 
         if (preg_match_all('/@use\s+(["\'])([^"\']*+)\1/', $fullInputs, $useMatches)) {
             foreach ($useMatches[2] as $useUrl) {
-                if (!\in_array($useUrl, ['sass:math', 'sass:list'], true)) {
-                    $this->markTestSkipped('Only the built-in sass:math and sass:list modules are supported.');
+                if (!\in_array($useUrl, BuiltInModules::supportedUrls(), true)) {
+                    $this->markTestSkipped("The built-in module $useUrl is not supported yet.");
                 }
             }
         } elseif (str_contains($fullInputs, '@use ')) {
