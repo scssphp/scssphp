@@ -77,7 +77,6 @@ class MathModuleTest extends TestCase
         yield 'map' => ['sass:map'];
         yield 'meta' => ['sass:meta'];
         yield 'selector' => ['sass:selector'];
-        yield 'string' => ['sass:string'];
         yield 'bogus' => ['sass:bogus'];
         yield 'userland' => ['library'];
     }

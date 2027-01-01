@@ -41,6 +41,7 @@ final class BuiltInModules
         return [
             MathModule::module(),
             ListModule::module(),
+            StringModule::module(),
         ];
     }
 
