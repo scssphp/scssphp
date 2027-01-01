@@ -1,0 +1,20 @@
+@use "sass:color";
+@use "sass:color" as c;
+
+.accessors {
+    whiteness: color.whiteness(#cc6666);
+    blackness: color.blackness(#cc6666);
+    alpha: color.alpha(#ff0000aa);
+    opacity: color.opacity(#ff0000aa);
+}
+
+.builders {
+    hwb: color.hwb(120deg, 10%, 20%);
+    hwb-plain: c.hwb(120, 0%, 0%);
+    hwb-channels: c.hwb(240 10% 10%);
+}
+
+.transforms {
+    invert: color.invert(#abcdef, 50%);
+    mix: color.mix(red, blue);
+}

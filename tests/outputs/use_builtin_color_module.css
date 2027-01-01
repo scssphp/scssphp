@@ -1,0 +1,17 @@
+.accessors {
+  whiteness: 40%;
+  blackness: 20%;
+  alpha: 0.6666666667;
+  opacity: 0.6666666667;
+}
+
+.builders {
+  hwb: #1acc1a;
+  hwb-plain: lime;
+  hwb-channels: #1a1ae6;
+}
+
+.transforms {
+  invert: gray;
+  mix: purple;
+}
