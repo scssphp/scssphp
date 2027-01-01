@@ -1,0 +1,20 @@
+@use "sass:list";
+@use "sass:list" as l;
+
+.members {
+    length: list.length(1 2 3);
+    nth: list.nth(a b c, 2);
+    slash: list.slash(c, d, e);
+    separator: list.separator(1 2 3);
+    slash-sep: list.separator(list.slash(1, 2));
+    append: list.append(1 2, 3);
+    join: list.join((a, b), (c, d));
+    bracketed: list.is-bracketed([a b]);
+}
+
+.renamed {
+    zip: l.zip((1, 2), (3, 4));
+    set-nth: l.set-nth(a b c, 2, x);
+    index: l.index((a, b, c), b);
+    slash-join: l.join(1, 2, slash);
+}

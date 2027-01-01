@@ -1,0 +1,19 @@
+.splitting {
+  basic: ["a", "b", "c"];
+  limit: ["a", "b", "c, d"];
+  no-match: ["abc"];
+  trailing: ["a", "b", ""];
+}
+
+.corners {
+  empty-string: [];
+  empty-separator: ["a", "b", "c"];
+  unquoted: [x, y];
+}
+
+.renamed {
+  joined: ["a", "b/c"];
+  length: 4;
+  upper: "HELLO";
+  insert: "hXello";
+}
