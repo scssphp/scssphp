@@ -1,0 +1,13 @@
+@use "sass:selector";
+
+.members {
+    parse: selector.parse(".foo .bar, .baz");
+    unify: inspect(selector.unify(".a", ".b"));
+    un-unifiable: inspect(selector.unify(a, b));
+    super: selector.is-superselector(".a.b", ".a");
+    append: inspect(selector.append(".a", "-b"));
+    nest: inspect(selector.nest(".a", "& > .b"));
+    simple: selector.simple-selectors(".a.b");
+    extend: selector.extend(".a .b", ".a", ".c");
+    replace: inspect(selector.replace(".a .b", ".a", ".c"));
+}
