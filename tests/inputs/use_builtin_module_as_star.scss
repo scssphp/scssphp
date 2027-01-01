@@ -1,0 +1,18 @@
+@use "sass:math" as *;
+@use "sass:list" as *;
+@use "sass:string" as *;
+
+.globals {
+    compatible: compatible(1px, 1in);
+    div: div(10px, 2);
+    clamp: clamp(1px, 5px, 3px);
+    slash: slash(x, y);
+    insert: insert("hello", "X", 2);
+    split: split("a-b", "-");
+    pi: $pi;
+}
+
+.shadowing {
+    $pi: 3;
+    pi: $pi;
+}
