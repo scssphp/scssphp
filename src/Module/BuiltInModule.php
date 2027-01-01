@@ -14,6 +14,8 @@ namespace ScssPhp\ScssPhp\Module;
 
 use League\Uri\Contracts\UriInterface;
 use League\Uri\Uri;
+use ScssPhp\ScssPhp\Ast\AstNode;
+use ScssPhp\ScssPhp\Exception\SassScriptException;
 use ScssPhp\ScssPhp\SassCallable\SassCallable;
 use ScssPhp\ScssPhp\Value\Value;
 
@@ -87,5 +89,29 @@ final class BuiltInModule
     public function variableExists(string $name): bool
     {
         return isset($this->variables[$name]);
+    }
+
+    /**
+     * @return list<string> The names (without leading `$`) of the variables
+     * this module exposes.
+     */
+    public function getVariableNames(): array
+    {
+        return array_keys($this->variables);
+    }
+
+    /**
+     * Assigning to a module member is always an error for built-in modules,
+     * like dart-sass' `BuiltInModule.setVariable`.
+     *
+     * @throws SassScriptException always
+     */
+    public function setVariable(string $name, Value $value, AstNode $nodeWithSpan): void
+    {
+        if (!isset($this->variables[$name])) {
+            throw new SassScriptException('Undefined variable.');
+        }
+
+        throw new SassScriptException('Cannot modify built-in variable.');
     }
 }
